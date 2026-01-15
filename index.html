@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chick Clicker: The Full 200</title>
+    <style>
+        :root {
+            --primary: #fbc02d;
+            --bg: #fffde7;
+            --sidebar: #fff9c4;
+            --text: #5d4037;
+            --accent: #f9a825;
+            --disabled: #bdbdbd;
+        }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* --- LEFT SIDE: GAMEPLAY --- */
+        #game-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            background: radial-gradient(circle, #fffde7 0%, #fff59d 100%);
+        }
+
+        #controls {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            display: flex;
+            gap: 10px;
+            z-index: 100;
+        }
+
+        .btn-ctrl {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        #stats { text-align: center; margin-bottom: 20px; }
+        h1 { font-size: 2.5rem; margin: 0; color: var(--accent); text-shadow: 2px 2px 0px #fff; }
+        #score-display { font-size: 3.5rem; font-weight: bold; margin: 5px 0; }
+        .stat-detail { font-size: 1rem; font-weight: 600; color: #8d6e63; }
+        
+        #buff-timer { 
+            color: #d84315; 
+            font-weight: bold; 
+            visibility: hidden; 
+            background: #ffe0b2;
+            padding: 5px 15px;
+            border-radius: 20px;
+            margin-top: 10px;
+            border: 2px solid var(--accent);
+        }
+
+        #chick {
+            font-size: 180px;
+            cursor: pointer;
+            transition: transform 0.05s ease;
+            filter: drop-shadow(0 15px 20px rgba(0,0,0,0.1));
+        }
+        #chick:active { transform: scale(0.85); }
+
+        /* GOLDEN CHICK */
+        .golden-chick {
+            position: absolute;
+            font-size: 70px;
+            cursor: pointer;
+            z-index: 50;
+            animation: pulse 0.5s infinite alternate;
+            filter: drop-shadow(0 0 20px gold);
+        }
+        @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.3); } }
+
+        /* --- RIGHT SIDE: SHOP --- */
+        #shop {
+            width: 420px;
+            background: var(--sidebar);
+            border-left: 5px solid var(--accent);
+            display: flex;
+            flex-direction: column;
+            box-shadow: -5px 0 15px rgba(0,0,0,0.05);
+        }
+
+        .tabs { display: flex; background: var(--accent); }
+        .tab-btn {
+            flex: 1; padding: 18px; border: none; background: var(--accent);
+            color: white; font-weight: bold; cursor: pointer;
+        }
+        .tab-btn.active { background: var(--sidebar); color: var(--accent); }
+
+        #upgrade-list {
+            flex: 1;
+            overflow-y: scroll;
+            padding: 15px;
+            background: rgba(255,255,255,0.2);
+        }
+
+        .upgrade-item {
+            background: white;
+            margin-bottom: 8px;
+            padding: 12px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            border: 2px solid #eee;
+            transition: 0.1s;
+        }
+
+        .upgrade-item.disabled {
+            background: #e0e0e0;
+            opacity: 0.7;
+            cursor: not-allowed;
+            border-color: #ccc;
+        }
+
+        .upgrade-item.disabled .up-name { color: #757575; }
+        .upgrade-item.disabled .up-cost { color: #d32f2f; }
+
+        .up-info { display: flex; flex-direction: column; }
+        .up-name { font-weight: bold; font-size: 0.9rem; }
+        .up-cost { color: #2e7d32; font-weight: bold; font-size: 0.85rem; }
+        .up-benefit { font-size: 0.75rem; color: #795548; }
+        .up-count { font-size: 1.1rem; font-weight: 900; color: var(--accent); }
+
+        /* ANIMATIONS */
+        .floating-text {
+            position: absolute; font-weight: bold; font-size: 2rem;
+            color: #e65100; pointer-events: none;
+            animation: floatUp 0.8s ease-out forwards; z-index: 100;
+        }
+        @keyframes floatUp {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(-150px); opacity: 0; }
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar { width: 10px; }
+        ::-webkit-scrollbar-track { background: var(--sidebar); }
+        ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 5px; }
+    </style>
+</head>
+<body>
+
+    <div id="game-area">
+        <div id="controls">
+            <button class="btn-ctrl" onclick="saveGame()">💾 SAVE</button>
+            <button class="btn-ctrl" onclick="resetGame()" style="background:#d32f2f">🗑️ RESET</button>
+        </div>
+        <div id="stats">
+            <h1>Chick Clicker</h1>
+            <div id="score-display">0</div>
+            <div class="stat-detail" id="per-click">Click Power: 1</div>
+            <div class="stat-detail" id="per-sec">Passive: 0/s</div>
+            <div id="buff-timer">✨ GOLDEN LUCK: 60s</div>
+        </div>
+        <div id="chick">🐣</div>
+    </div>
+
+    <div id="shop">
+        <div class="tabs">
+            <button class="tab-btn active" id="tab-click" onclick="showTab('click')">💪 THE GYM</button>
+            <button class="tab-btn" id="tab-auto" onclick="showTab('auto')">🚜 THE FARM</button>
+        </div>
+        <div id="upgrade-list"></div>
+    </div>
+
+<script>
+    let chicks = 0;
+    let chicksPerClick = 1;
+    let chicksPerSecond = 0;
+    let currentTab = 'click';
+    let buffTime = 0;
+
+    const upgrades = [];
+
+    const prefixes = ["Bird", "Super", "Mega", "Ultra", "Hyper", "Cyber", "Iron", "Gold", "Diamond", "Plasma", "Atomic", "Quantum", "Cosmic", "Galactic", "Infinite", "Divine", "Void", "Ethereal", "Mythic", "Eternal"];
+    const clickBases = ["Seed", "Worm", "Grain", "Beak", "Wing", "Talon", "Chirp", "Peck", "Cluck", "Feather"];
+    const autoBases = ["Brooder", "Nest", "Coop", "Barn", "Farm", "Factory", "Silo", "Hatchery", "Bio-Lab", "Portal"];
+
+    function initUpgrades() {
+        // Generate 100 Click Upgrades
+        for(let i=0; i<100; i++) {
+            let pre = prefixes[Math.floor(i / 5) % prefixes.length];
+            let bas = clickBases[i % clickBases.length];
+            let tier = Math.floor(i / 10) + 1;
+            upgrades.push({
+                id: i,
+                type: 'click',
+                name: `${pre} ${bas} T${tier}`,
+                cost: Math.floor(15 * Math.pow(1.58, i)),
+                power: Math.floor(1 * Math.pow(1.65, i)),
+                count: 0
+            });
+        }
+        // Generate 100 Auto Upgrades
+        for(let i=0; i<100; i++) {
+            let pre = prefixes[Math.floor(i / 5) % prefixes.length];
+            let bas = autoBases[i % autoBases.length];
+            let tier = Math.floor(i / 10) + 1;
+            upgrades.push({
+                id: i + 100,
+                type: 'auto',
+                name: `${pre} ${bas} T${tier}`,
+                cost: Math.floor(50 * Math.pow(1.55, i)),
+                power: Math.floor(1 * Math.pow(1.62, i)),
+                count: 0
+            });
+        }
+    }
+
+    function format(num) {
+        if (num >= 1e33) return (num / 1e33).toFixed(2) + " Dec";
+        if (num >= 1e30) return (num / 1e30).toFixed(2) + " Non";
+        if (num >= 1e27) return (num / 1e27).toFixed(2) + " Oct";
+        if (num >= 1e24) return (num / 1e24).toFixed(2) + " Sept";
+        if (num >= 1e21) return (num / 1e21).toFixed(2) + " Sex";
+        if (num >= 1e18) return (num / 1e18).toFixed(2) + " Quin";
+        if (num >= 1e15) return (num / 1e15).toFixed(2) + " Quad";
+        if (num >= 1e12) return (num / 1e12).toFixed(2) + "T";
+        if (num >= 1e9) return (num / 1e9).toFixed(2) + "B";
+        if (num >= 1e6) return (num / 1e6).toFixed(2) + "M";
+        if (num >= 1e3) return (num / 1e3).toFixed(1) + "K";
+        return Math.floor(num);
+    }
+
+    function renderShop() {
+        const list = document.getElementById('upgrade-list');
+        list.innerHTML = '';
+        upgrades.filter(u => u.type === currentTab).forEach(up => {
+            const item = document.createElement('div');
+            item.className = `upgrade-item ${chicks < up.cost ? 'disabled' : ''}`;
+            item.id = `up-item-${up.id}`;
+            item.onclick = () => buyUpgrade(up.id);
+            item.innerHTML = `
+                <div class="up-info">
+                    <span class="up-name">${up.name}</span>
+                    <span class="up-cost">Cost: ${format(up.cost)}</span>
+                    <span class="up-benefit">${up.type === 'click' ? '+' + format(up.power) + ' click' : '+' + format(up.power) + '/s'}</span>
+                </div>
+                <div class="up-count">${up.count}</div>
+            `;
+            list.appendChild(item);
+        });
+    }
+
+    function buyUpgrade(id) {
+        const up = upgrades.find(u => u.id === id);
+        if (chicks >= up.cost) {
+            chicks -= up.cost;
+            up.count++;
+            if (up.type === 'click') chicksPerClick += up.power;
+            else chicksPerSecond += up.power;
+            up.cost = Math.ceil(up.cost * 1.35);
+            updateUI();
+            
+            // Just update this specific item's text to keep scroll position
+            const el = document.getElementById(`up-item-${id}`);
+            el.querySelector('.up-cost').innerText = `Cost: ${format(up.cost)}`;
+            el.querySelector('.up-count').innerText = up.count;
+        }
+    }
+
+    function updateUI() {
+        document.getElementById('score-display').innerText = format(chicks);
+        let curC = buffTime > 0 ? chicksPerClick * 2 : chicksPerClick;
+        document.getElementById('per-click').innerText = `Click Power: ${format(curC)}`;
+        document.getElementById('per-sec').innerText = `Passive: ${format(chicksPerSecond)}/s`;
+        
+        // Update greyed out state for all rendered items
+        const currentItems = upgrades.filter(u => u.type === currentTab);
+        currentItems.forEach(up => {
+            const el = document.getElementById(`up-item-${up.id}`);
+            if (el) {
+                if (chicks < up.cost) el.classList.add('disabled');
+                else el.classList.remove('disabled');
+            }
+        });
+    }
+
+    function showTab(type) {
+        currentTab = type;
+        document.getElementById('tab-click').classList.toggle('active', type === 'click');
+        document.getElementById('tab-auto').classList.toggle('active', type === 'auto');
+        renderShop();
+        updateUI();
+    }
+
+    document.getElementById('chick').addEventListener('mousedown', (e) => {
+        let gain = buffTime > 0 ? chicksPerClick * 2 : chicksPerClick;
+        chicks += gain;
+        createFloatingText(e.clientX, e.clientY, `+${format(gain)}`);
+        updateUI();
+    });
+
+    function spawnGoldenChick() {
+        const gc = document.createElement('div');
+        gc.className = 'golden-chick';
+        gc.innerText = '🐥';
+        gc.style.left = Math.random() * (window.innerWidth - 450) + 'px';
+        gc.style.top = Math.random() * (window.innerHeight - 150) + 'px';
+        gc.onclick = () => { buffTime = 60; gc.remove(); };
+        document.body.appendChild(gc);
+        setTimeout(() => { if(gc.parentNode) gc.remove(); }, 5000);
+    }
+
+    function createFloatingText(x, y, text) {
+        const el = document.createElement('div');
+        el.className = 'floating-text';
+        el.innerText = text;
+        el.style.left = x + 'px';
+        el.style.top = y + 'px';
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 800);
+    }
+
+    function saveGame() {
+        const state = { chicks, chicksPerClick, chicksPerSecond, counts: upgrades.map(u => u.count), costs: upgrades.map(u => u.cost) };
+        localStorage.setItem('chickClickerFull', JSON.stringify(state));
+    }
+
+    function loadGame() {
+        const saved = localStorage.getItem('chickClickerFull');
+        if (saved) {
+            const data = JSON.parse(saved);
+            chicks = data.chicks;
+            chicksPerClick = data.chicksPerClick;
+            chicksPerSecond = data.chicksPerSecond;
+            data.counts.forEach((c, i) => { if(upgrades[i]) upgrades[i].count = c; });
+            data.costs.forEach((c, i) => { if(upgrades[i]) upgrades[i].cost = c; });
+            updateUI();
+        }
+    }
+
+    function resetGame() { if(confirm("Reset all progress?")) { localStorage.clear(); location.reload(); } }
+
+    setInterval(() => {
+        if (chicksPerSecond > 0) chicks += (chicksPerSecond / 10);
+        if (Math.random() < (1/5000)) spawnGoldenChick();
+        if (buffTime > 0) {
+            buffTime -= 0.1;
+            document.getElementById('buff-timer').innerText = `✨ GOLDEN LUCK: ${Math.ceil(buffTime)}s`;
+            document.getElementById('buff-timer').style.visibility = 'visible';
+        } else {
+            document.getElementById('buff-timer').style.visibility = 'hidden';
+        }
+        updateUI();
+    }, 100);
+
+    initUpgrades();
+    loadGame();
+    renderShop();
+</script>
+</body>
+</html>
